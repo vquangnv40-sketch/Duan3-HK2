@@ -1,0 +1,684 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Dự Án Lập Trình Học Kì II</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+    
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;900&display=swap');
+        body { font-family: 'Inter', sans-serif; overflow-x: hidden; }
+        
+        .grid-container {
+            display: grid;
+            grid-template-columns: repeat(8, 1fr);
+            gap: 4px;
+            padding: 8px;
+            border-radius: 12px;
+            background: #020617;
+            position: relative;
+        }
+        
+        .tile {
+            aspect-ratio: 1 / 1;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            font-size: 0.5rem;
+            text-align: center;
+            position: relative;
+            font-weight: 800;
+            border-radius: 6px;
+            transition: all 0.2s;
+            text-transform: uppercase;
+            cursor: pointer;
+            user-select: none;
+            background-color: #1e293b; 
+            color: #475569; 
+            border: 1px solid #0f172a;
+        }
+
+        .tile-active { background-color: #38bdf8 !important; border: 2px solid #0ea5e9 !important; transform: scale(0.95); }
+        .tile-obstacle { background-color: #0f172a; color: #f1f5f9; border: 1.5px solid #ef4444; cursor: not-allowed; }
+        .tile-water { background-color: #0f172a; color: #f1f5f9; border: 1.5px solid #f97316; cursor: not-allowed; }
+
+        .start-tile { background-color: #fee2e2 !important; border: 2px solid #ef4444 !important; color: #b91c1c !important; }
+        .end-tile { background-color: #fef3c7 !important; border: 2px solid #d97706 !important; color: #92400e !important; }
+
+        .command-slot {
+            min-height: 120px;
+            max-height: 300px;
+            overflow-y: auto;
+            border: 3px dashed #475569;
+            display: flex;
+            flex-wrap: wrap;
+            gap: 8px;
+            padding: 12px;
+            background: #1e293b;
+            border-radius: 20px;
+            align-content: flex-start;
+            transition: background 0.3s;
+        }
+        .command-slot.drag-over { background: #334155; border-color: #fbbf24; }
+        
+        .command-card {
+            width: 48px;
+            height: 48px;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            background: #fbbf24;
+            color: #ffffff;
+            border-radius: 12px;
+            font-size: 1.5rem;
+            box-shadow: 0 4px 0 #d97706;
+            transition: all 0.1s;
+            position: relative;
+            flex-shrink: 0;
+        }
+        .command-card:active { transform: translateY(2px); box-shadow: 0 2px 0 #d97706; }
+        .command-card.edit-mode { background: #3b82f6; box-shadow: 0 4px 0 #2563eb; }
+        .command-card.error-highlight { animation: pulseError 1s infinite; }
+        
+        @keyframes pulseError {
+            0% { box-shadow: 0 0 0 0 rgba(239, 68, 68, 0.7); }
+            70% { box-shadow: 0 0 0 10px rgba(239, 68, 68, 0); }
+            100% { box-shadow: 0 0 0 0 rgba(239, 68, 68, 0); }
+        }
+
+        #trash-zone {
+            border: 2px solid #ef4444;
+            background: rgba(239, 68, 68, 0.1);
+            color: #ef4444;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            border-radius: 20px;
+            padding: 10px;
+            font-weight: 800;
+            font-size: 10px;
+            text-transform: uppercase;
+            opacity: 0.5;
+            transition: all 0.3s;
+        }
+        #trash-zone.drag-over { opacity: 1; background: #ef4444; color: white; transform: scale(1.05); }
+
+        .player-unit {
+            position: absolute;
+            z-index: 50;
+            transition: all 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            pointer-events: none;
+        }
+        
+        /* Custom scrollbar cho các ô text input học sinh nhập */
+        .student-input {
+            width: 100%;
+            background: #0f172a;
+            border: 1px solid #334155;
+            border-radius: 8px;
+            padding: 10px;
+            color: #38bdf8;
+            font-weight: 700;
+            font-size: 0.875rem;
+            outline: none;
+            transition: border-color 0.2s;
+        }
+        .student-input:focus { border-color: #38bdf8; }
+    </style>
+</head>
+<body class="bg-slate-950 min-h-screen text-slate-100 p-4">
+
+    <div id="start-screen" class="fixed inset-0 z-[100] bg-slate-950 flex items-center justify-center p-4">
+        <div class="bg-slate-900 border border-slate-800 text-slate-100 p-8 rounded-[2.5rem] shadow-2xl max-w-md w-full border-b-[10px] border-sky-600">
+            <p class="text-center text-sky-400 font-bold text-xs uppercase mb-6">Dự án Kiểm tra Học kì II</p>
+            
+            <div class="space-y-5">
+                <div class="grid grid-cols-2 gap-4">
+                    <input type="text" id="student-name" placeholder="Tên của em..." class="w-full px-5 py-4 bg-slate-800 border border-slate-700 rounded-2xl focus:ring-4 ring-sky-500/30 outline-none font-bold text-white transition-all placeholder:text-slate-500">
+                    <input type="text" id="student-class" placeholder="Lớp..." class="w-full px-5 py-4 bg-slate-800 border border-slate-700 rounded-2xl focus:ring-4 ring-sky-500/30 outline-none font-bold text-white transition-all placeholder:text-slate-500">
+                </div>
+                
+                <button onclick="startMission()" class="w-full bg-sky-500 hover:bg-sky-600 text-white font-black py-4 rounded-3xl shadow-xl transition-all flex items-center justify-center gap-3 text-lg uppercase mt-4">
+                    🚀 Bắt đầu làm dự án
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <div id="alert-modal" class="hidden fixed inset-0 z-[200] bg-slate-950/80 backdrop-blur-sm flex items-center justify-center p-4">
+        <div class="bg-slate-800 p-8 rounded-[2rem] shadow-2xl border border-slate-700 max-w-sm w-full text-center">
+            <div class="text-4xl mb-4">⚠️</div>
+            <h4 class="text-white font-black text-lg mb-2 uppercase tracking-wider">Hệ thống thông báo</h4>
+            <p id="alert-message" class="text-slate-300 text-sm mb-6"></p>
+            <button onclick="closeAlert()" class="w-full bg-sky-500 hover:bg-sky-600 text-white font-black py-3 rounded-2xl transition-colors uppercase text-sm">Đã hiểu</button>
+        </div>
+    </div>
+
+    <div id="main-app" class="hidden max-w-[1400px] mx-auto py-2 pb-20">
+        
+        <!-- Thanh công cụ nổi trên cùng -->
+        <div class="flex justify-between items-center mb-6 px-4 bg-slate-900/50 py-4 rounded-[2rem] border border-slate-800 sticky top-4 z-[90] backdrop-blur-md">
+            <div class="flex items-center gap-3">
+                <span class="text-2xl">👨‍🚀</span>
+                <h2 class="font-black text-xl text-white tracking-tight uppercase hidden sm:block">Dự án 3 - Vũ Trụ</h2>
+            </div>
+            <button onclick="downloadResult()" class="bg-indigo-600 hover:bg-indigo-500 text-white font-black py-3 px-6 rounded-2xl shadow-xl transition-all uppercase text-sm flex items-center justify-center gap-2 border-b-4 border-indigo-800 active:border-b-0 active:translate-y-1">
+                📸 Chụp Ảnh Nộp Bài
+            </button>
+        </div>
+
+        <div id="capture-area" class="bg-slate-900 p-6 lg:p-10 rounded-[3rem] border border-slate-700 shadow-2xl flex flex-col gap-8">
+            
+            <!-- Header Báo cáo -->
+            <div class="text-center border-b border-slate-700/50 pb-6">
+                <h1 class="text-3xl lg:text-4xl font-black text-white uppercase tracking-widest mb-2">Báo Cáo Dự Án Học Kì II</h1>
+                <p class="text-sky-400 font-bold text-sm uppercase tracking-widest mb-4">Môn Học: Công nghệ thông tin</p>
+                <div class="inline-flex items-center gap-2 bg-slate-800 px-6 py-2 rounded-full border border-slate-700 shadow-inner">
+                    <span class="text-slate-400 font-bold uppercase text-xs">Thực hiện bởi:</span>
+                    <span id="display-info" class="text-sm font-black text-white uppercase">...</span>
+                </div>
+            </div>
+
+            <!-- ==============================
+                 PHẦN 1: KHẢO SÁT & PHÂN TÍCH
+                 ============================== -->
+            <div class="bg-slate-800/80 p-6 rounded-[2rem] border border-sky-500/30 relative">
+                <div class="absolute -top-4 left-8 px-6 py-2 rounded-full font-black text-xs uppercase shadow-lg bg-sky-500 text-white border-2 border-slate-900">
+                    PHẦN 1: KHẢO SÁT BẢN ĐỒ
+                </div>
+                
+                <div class="mt-4 mb-6 text-slate-300 text-sm leading-relaxed text-justify">
+                    <strong class="text-white">📝 Mô tả nhiệm vụ:</strong> Hệ thống dẫn đường tự động của phi thuyền vừa bị hỏng do bão từ trường. Là một kỹ sư không gian xuất sắc, em hãy quan sát kỹ bản đồ ở Phần 2. Nhiệm vụ của em là điều khiển phi thuyền xuất phát từ <strong>Trái Đất (A)</strong>, sử dụng các khối lệnh điều hướng (Lên, Xuống, Trái, Phải) để bay an toàn đến <strong>Căn cứ Hành tinh B</strong> – hy vọng cuối cùng của đoàn thám hiểm. Tuyệt đối phải tránh các vùng nguy hiểm như Thiên thạch, Hố đen, Rác vũ trụ và Bão mặt trời!
+                </div>
+
+                <!-- Bảng chú thích -->
+                <div class="mb-8 bg-slate-900/50 p-4 rounded-2xl border border-slate-700/50">
+                    <h4 class="text-white font-black text-[11px] uppercase mb-3 flex items-center gap-2">
+                        <span>🛡️</span> Chú thích các mối nguy hiểm
+                    </h4>
+                    <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
+                        <div class="flex items-center gap-2 bg-slate-800 p-2 rounded-lg border border-slate-700">
+                            <span class="text-lg">☄️</span> <span class="text-[10px] font-bold text-slate-300">Thiên thạch</span>
+                        </div>
+                        <div class="flex items-center gap-2 bg-slate-800 p-2 rounded-lg border border-slate-700">
+                            <span class="text-lg">🕳️</span> <span class="text-[10px] font-bold text-slate-300">Hố đen</span>
+                        </div>
+                        <div class="flex items-center gap-2 bg-slate-800 p-2 rounded-lg border border-slate-700">
+                            <span class="text-lg">⚡</span> <span class="text-[10px] font-bold text-slate-300">Bão mặt trời</span>
+                        </div>
+                        <div class="flex items-center gap-2 bg-slate-800 p-2 rounded-lg border border-slate-700">
+                            <span class="text-lg">🛰️</span> <span class="text-[10px] font-bold text-slate-300">Rác vũ trụ</span>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+                    <div class="bg-slate-900/50 p-4 rounded-xl border border-slate-700/50">
+                        <label class="block text-[11px] text-slate-400 font-bold uppercase mb-2">1. Điểm xuất phát của tàu là gì?</label>
+                        <input type="text" placeholder="Nhập tên điểm xuất phát..." class="student-input">
+                    </div>
+                    <div class="bg-slate-900/50 p-4 rounded-xl border border-slate-700/50">
+                        <label class="block text-[11px] text-slate-400 font-bold uppercase mb-2">2. Điểm kết thúc của tàu là gì?</label>
+                        <input type="text" placeholder="Nhập tên điểm đích đến..." class="student-input">
+                    </div>
+                    <div class="bg-slate-900/50 p-4 rounded-xl border border-slate-700/50">
+                        <label class="block text-[11px] text-slate-400 font-bold uppercase mb-2">3. Có bao nhiêu chướng ngại vật?</label>
+                        <input type="text" placeholder="Nhập số lượng em đếm được..." class="student-input">
+                    </div>
+                </div>
+            </div>
+
+            <!-- ==============================
+                 PHẦN 2: TỰ LẬP TRÌNH 
+                 ============================== -->
+            <div class="bg-slate-950/50 p-6 rounded-[2.5rem] border border-slate-800 relative">
+                <div class="absolute -top-4 left-8 px-6 py-2 rounded-full font-black text-xs uppercase shadow-lg bg-indigo-500 text-white border-2 border-slate-900">
+                    PHẦN 2: LẬP TRÌNH ĐƯỜNG BAY
+                </div>
+
+                <div class="flex flex-col lg:flex-row gap-8 mt-6">
+                    <div class="flex-1">
+                        <div class="bg-slate-800 p-5 rounded-[2rem] shadow-inner border border-slate-700 h-full">
+                            <div class="flex items-center gap-2 mb-4">
+                                <div class="px-3 py-1 bg-sky-500 text-white rounded-full font-black text-[9px] uppercase shadow-lg">Trái Đất (A)</div>
+                                <div class="px-3 py-1 bg-amber-500 text-white rounded-full font-black text-[9px] uppercase shadow-lg">Đích Đến (B)</div>
+                            </div>
+                            <div id="grid-1" class="grid-container"></div>
+                        </div>
+                    </div>
+
+                    <div class="w-full lg:w-96 flex flex-col gap-4">
+                        <div class="bg-slate-900 p-5 rounded-[2rem] border border-slate-700 shadow-xl h-full flex flex-col">
+                            <h3 class="text-center text-[10px] font-black text-indigo-400 uppercase tracking-widest mb-4">Kho Lệnh (Kéo thả hoặc Click)</h3>
+                            <div class="grid grid-cols-4 gap-2 mb-6">
+                                <div draggable="true" ondragstart="dragSource(event)" onclick="addCommand1('up')" data-cmd="up" class="command-card bg-indigo-500 shadow-[0_4px_0_#3730a3] active:shadow-[0_2px_0_#3730a3]">⬆️</div>
+                                <div draggable="true" ondragstart="dragSource(event)" onclick="addCommand1('down')" data-cmd="down" class="command-card bg-indigo-500 shadow-[0_4px_0_#3730a3] active:shadow-[0_2px_0_#3730a3]">⬇️</div>
+                                <div draggable="true" ondragstart="dragSource(event)" onclick="addCommand1('left')" data-cmd="left" class="command-card bg-indigo-500 shadow-[0_4px_0_#3730a3] active:shadow-[0_2px_0_#3730a3]">⬅️</div>
+                                <div draggable="true" ondragstart="dragSource(event)" onclick="addCommand1('right')" data-cmd="right" class="command-card bg-indigo-500 shadow-[0_4px_0_#3730a3] active:shadow-[0_2px_0_#3730a3]">➡️</div>
+                            </div>
+                            <div class="flex justify-between items-end mb-3">
+                                <h3 class="text-[10px] font-black text-slate-400 uppercase tracking-widest">Bảng Mạch Điều Khiển</h3>
+                                <div class="flex gap-2">
+                                    <button onclick="clearCommands1()" class="bg-slate-700 hover:bg-red-500 text-white text-[9px] font-black py-1.5 px-3 rounded-full uppercase transition-colors shadow-lg">Làm lại</button>
+                                    <div id="trash-zone" class="w-10 h-10 flex items-center justify-center text-lg" ondrop="dropToTrash(event)" ondragover="allowDrop(event)" ondragenter="this.classList.add('drag-over')" ondragleave="this.classList.remove('drag-over')">🗑️</div>
+                                </div>
+                            </div>
+                            <div id="cmd-list-1" class="command-slot flex-grow" ondrop="dropToSlot1(event)" ondragover="allowDrop(event)" ondragenter="this.classList.add('drag-over')" ondragleave="this.classList.remove('drag-over')"></div>
+                            <div id="status-1" class="mt-4 p-3 rounded-2xl text-[10px] font-black text-center uppercase tracking-wider hidden"></div>
+                            <button onclick="runTask1()" class="w-full bg-indigo-600 hover:bg-indigo-700 text-white font-black py-4 rounded-2xl shadow-xl transition-all flex items-center justify-center gap-3 text-lg uppercase mt-4">
+                                🚀 Phóng Tàu (P.2)
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- ==============================
+                 PHẦN 3: SỬA LỖI (DEBUGGING)
+                 ============================== -->
+            <div class="bg-slate-950/50 p-6 rounded-[2.5rem] border border-slate-800 relative">
+                <div class="absolute -top-4 left-8 px-6 py-2 rounded-full font-black text-xs uppercase shadow-lg bg-amber-500 text-white border-2 border-slate-900">
+                    PHẦN 3: TƯ DUY SỬA LỖI (DEBUG)
+                </div>
+
+                <div class="flex flex-col lg:flex-row gap-8 mt-6">
+                    <div class="flex-1">
+                        <div class="bg-slate-800 p-5 rounded-[2rem] shadow-inner border border-slate-700 h-full opacity-90">
+                            <div class="flex items-center gap-2 mb-4">
+                                <div class="px-3 py-1 bg-sky-500 text-white rounded-full font-black text-[9px] uppercase shadow-lg">Trái Đất (A)</div>
+                                <div class="px-3 py-1 bg-amber-500 text-white rounded-full font-black text-[9px] uppercase shadow-lg">Đích Đến (B)</div>
+                            </div>
+                            <div id="grid-2" class="grid-container"></div>
+                        </div>
+                    </div>
+
+                    <div class="w-full lg:w-96 flex flex-col gap-4">
+                        <div class="bg-slate-900 p-5 rounded-[2rem] border border-slate-700 shadow-xl h-full flex flex-col justify-between">
+                            <div>
+                                <div class="text-center bg-amber-500/10 border border-amber-500/30 p-3 rounded-2xl mb-4">
+                                    <h3 class="text-[11px] font-black text-amber-400 uppercase tracking-widest mb-1">🚨 Cảnh Báo Hệ Thống 🚨</h3>
+                                    <p class="text-[10px] text-slate-300 uppercase font-bold">Lộ trình có 1 lệnh bị cài đặt sai. Hãy tìm và BẤM VÀO LỆNH ĐÓ để sửa lại cho đúng!</p>
+                                </div>
+                                <h3 class="text-[10px] font-black text-slate-400 uppercase tracking-widest mb-2">Lộ trình hệ thống đang bị lỗi</h3>
+                                <div id="cmd-list-2" class="command-slot"></div>
+                            </div>
+                            <div>
+                                <div id="status-2" class="mt-4 mb-4 p-3 rounded-2xl text-[10px] font-black text-center uppercase tracking-wider hidden"></div>
+                                <button onclick="runTask2()" class="w-full bg-amber-500 hover:bg-amber-600 text-white font-black py-4 rounded-2xl shadow-xl transition-all flex items-center justify-center gap-3 text-lg uppercase">
+                                    ⚙️ Chạy Thử Mạch (P.3)
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+        </div> 
+    </div>
+
+    <div id="edit-modal" class="hidden fixed inset-0 z-[200] bg-slate-950/80 backdrop-blur-sm flex items-center justify-center p-4">
+        <div class="bg-slate-800 p-8 rounded-[2.5rem] shadow-2xl border border-slate-700 max-w-sm w-full">
+            <h4 class="text-amber-400 text-center font-black text-lg mb-6 uppercase tracking-wider">Đổi thành hướng nào?</h4>
+            <div class="grid grid-cols-2 gap-4 mb-6">
+                <button onclick="replaceCommand2('up')" class="command-card w-full h-20 text-4xl mx-auto shadow-none bg-sky-500 hover:bg-sky-400 transition-colors">⬆️</button>
+                <button onclick="replaceCommand2('down')" class="command-card w-full h-20 text-4xl mx-auto shadow-none bg-sky-500 hover:bg-sky-400 transition-colors">⬇️</button>
+                <button onclick="replaceCommand2('left')" class="command-card w-full h-20 text-4xl mx-auto shadow-none bg-sky-500 hover:bg-sky-400 transition-colors">⬅️</button>
+                <button onclick="replaceCommand2('right')" class="command-card w-full h-20 text-4xl mx-auto shadow-none bg-sky-500 hover:bg-sky-400 transition-colors">➡️</button>
+            </div>
+            <button onclick="closeEditModal()" class="w-full bg-slate-600 hover:bg-slate-500 text-white font-black py-4 rounded-2xl transition-colors uppercase text-sm">Hủy Bỏ</button>
+        </div>
+    </div>
+
+    <script>
+        const spaceMap = {
+            player: '🚀',
+            start: { r: 0, c: 0, icon: '🌍', label: 'TRÁI ĐẤT' },
+            end: { r: 7, c: 7, icon: '🪐', label: 'ĐÍCH' },
+            obstacles: [
+                {r:1, c:2, icon:'☄️', label:'THIÊN THẠCH'}, {r:1, c:3, icon:'☄️', label:'THIÊN THẠCH'}, {r:4, c:3, icon:'☄️', label:'THIÊN THẠCH'}, {r:5, c:6, icon:'☄️', label:'THIÊN THẠCH'}, {r:2, c:6, icon:'☄️', label:'THIÊN THẠCH'},
+                {r:1, c:4, icon:'🕳️', label:'HỐ ĐEN'}, {r:2, c:4, icon:'🕳️', label:'HỐ ĐEN'}, {r:4, c:4, icon:'🕳️', label:'HỐ ĐEN'}, {r:5, c:4, icon:'🕳️', label:'HỐ ĐEN'},
+                {r:3, c:6, icon:'🛰️', label:'RÁC'}, {r:4, c:2, icon:'🛰️', label:'RÁC'},
+                {r:7, c:0, type:'water', icon:'⚡', label:'BÃO MẶT TRỜI'}, {r:7, c:1, type:'water', icon:'⚡', label:'BÃO MẶT TRỜI'}, {r:7, c:2, type:'water', icon:'⚡', label:'BÃO MẶT TRỜI'}, {r:7, c:3, type:'water', icon:'⚡', label:'BÃO MẶT TRỜI'}, {r:7, c:4, type:'water', icon:'⚡', label:'BÃO MẶT TRỜI'}, {r:7, c:5, type:'water', icon:'⚡', label:'BÃO MẶT TRỜI'}, {r:7, c:6, type:'water', icon:'⚡', label:'BÃO MẶT TRỜI'}
+            ]
+        };
+
+        const presetDebugPath = ['right','right','right','right','down','right','right','right','down','down','down','down','down','down'];
+
+        let state1 = { r: 0, c: 0, commands: [], isRunning: false };
+        let state2 = { r: 0, c: 0, commands: [...presetDebugPath], isRunning: false };
+        
+        let draggedElement = null;
+        let editingCard = null;
+        let userName = "";
+        let userClass = "";
+
+        function showAlert(msg) {
+            document.getElementById('alert-message').innerText = msg;
+            document.getElementById('alert-modal').classList.remove('hidden');
+        }
+
+        function closeAlert() {
+            document.getElementById('alert-modal').classList.add('hidden');
+        }
+
+        function startMission() {
+            userName = document.getElementById('student-name').value.trim();
+            userClass = document.getElementById('student-class').value.trim();
+            
+            if(!userName || !userClass) {
+                showAlert("Kỹ sư vui lòng nhập đầy đủ Tên và Lớp để kích hoạt bảng điều khiển!");
+                return;
+            }
+
+            document.getElementById('start-screen').classList.add('hidden');
+            document.getElementById('main-app').classList.remove('hidden');
+            document.getElementById('display-info').innerText = `${userName} - LỚP ${userClass}`;
+            
+            initTask1();
+            initTask2();
+        }
+
+        function initTask1() {
+            renderGrid('grid-1', 'player-1', true);
+            resetPlayer1();
+        }
+
+        function resetPlayer1() {
+            state1.r = spaceMap.start.r;
+            state1.c = spaceMap.start.c;
+            updatePlayerVisual('grid-1', 'player-1', state1.r, state1.c);
+            const cards = document.getElementById('cmd-list-1').querySelectorAll('.command-card');
+            cards.forEach(c => { c.style.opacity = "1"; c.style.transform = "scale(1)"; });
+        }
+
+        function addCommand1(cmd) {
+            if(state1.isRunning) return;
+            const div = document.createElement('div');
+            div.className = 'command-card';
+            div.draggable = true;
+            div.dataset.cmd = cmd;
+            const icons = {up:'⬆️', down:'⬇️', left:'⬅️', right:'➡️'};
+            div.innerHTML = icons[cmd];
+            
+            div.ondragstart = (ev) => { draggedElement = ev.target; ev.dataTransfer.setData("source", "slot1"); };
+            div.onclick = function() { if(!state1.isRunning) { this.remove(); syncCommands1(); } };
+            
+            document.getElementById('cmd-list-1').appendChild(div);
+            syncCommands1();
+        }
+
+        function syncCommands1() {
+            const items = document.getElementById('cmd-list-1').querySelectorAll('.command-card');
+            state1.commands = Array.from(items).map(i => i.dataset.cmd);
+        }
+
+        function clearCommands1() {
+            if(state1.isRunning) return;
+            document.getElementById('cmd-list-1').innerHTML = '';
+            syncCommands1();
+            resetPlayer1();
+            document.getElementById('status-1').classList.add('hidden');
+        }
+
+        function dropToSlot1(ev) {
+            ev.preventDefault();
+            document.getElementById('cmd-list-1').classList.remove('drag-over');
+            if(state1.isRunning) return;
+            const source = ev.dataTransfer.getData("source");
+            const cmd = ev.dataTransfer.getData("cmd");
+            if (source === "library") addCommand1(cmd);
+        }
+
+        function initTask2() {
+            renderGrid('grid-2', 'player-2', false);
+            
+            const list2 = document.getElementById('cmd-list-2');
+            list2.innerHTML = '';
+            state2.commands.forEach((cmd, idx) => {
+                const div = document.createElement('div');
+                div.className = 'command-card edit-mode';
+                div.dataset.cmd = cmd;
+                div.dataset.idx = idx;
+                const icons = {up:'⬆️', down:'⬇️', left:'⬅️', right:'➡️'};
+                div.innerHTML = icons[cmd];
+                
+                div.onclick = function() {
+                    if(!state2.isRunning) {
+                        editingCard = this;
+                        document.getElementById('edit-modal').classList.remove('hidden');
+                    }
+                };
+                list2.appendChild(div);
+            });
+            resetPlayer2();
+        }
+
+        function resetPlayer2() {
+            state2.r = spaceMap.start.r;
+            state2.c = spaceMap.start.c;
+            updatePlayerVisual('grid-2', 'player-2', state2.r, state2.c);
+            const cards = document.getElementById('cmd-list-2').querySelectorAll('.command-card');
+            cards.forEach(c => { c.style.opacity = "1"; c.style.transform = "scale(1)"; });
+        }
+
+        function replaceCommand2(newCmd) {
+            if(editingCard && !state2.isRunning) {
+                editingCard.dataset.cmd = newCmd;
+                const icons = {up:'⬆️', down:'⬇️', left:'⬅️', right:'➡️'};
+                editingCard.innerHTML = icons[newCmd];
+                
+                const idx = parseInt(editingCard.dataset.idx);
+                state2.commands[idx] = newCmd;
+                
+                editingCard.classList.add('ring-4', 'ring-white');
+                setTimeout(() => editingCard.classList.remove('ring-4', 'ring-white'), 500);
+            }
+            closeEditModal();
+        }
+
+        function closeEditModal() {
+            document.getElementById('edit-modal').classList.add('hidden');
+            editingCard = null;
+        }
+
+        function allowDrop(ev) { ev.preventDefault(); }
+        function dragSource(ev) {
+            ev.dataTransfer.setData("cmd", ev.target.dataset.cmd);
+            ev.dataTransfer.setData("source", "library");
+        }
+        function dropToTrash(ev) {
+            ev.preventDefault();
+            document.getElementById('trash-zone').classList.remove('drag-over');
+            const source = ev.dataTransfer.getData("source");
+            if (source === "slot1" && draggedElement && !state1.isRunning) {
+                draggedElement.remove();
+                draggedElement = null;
+                syncCommands1();
+            }
+        }
+
+        function renderGrid(containerId, playerId, allowClick) {
+            const grid = document.getElementById(containerId);
+            grid.innerHTML = '';
+            
+            for (let r = 0; r < 8; r++) {
+                for (let c = 0; c < 8; c++) {
+                    const tile = document.createElement('div');
+                    tile.id = `${containerId}-tile-${r}-${c}`;
+                    tile.className = 'tile';
+                    const obs = spaceMap.obstacles.find(o => o.r === r && o.c === c);
+
+                    if (r === spaceMap.start.r && c === spaceMap.start.c) {
+                        tile.classList.add('start-tile');
+                        tile.innerHTML = `<span class="text-[10px]">${spaceMap.start.icon}</span>`;
+                    } else if (r === spaceMap.end.r && c === spaceMap.end.c) {
+                        tile.classList.add('end-tile');
+                        tile.innerHTML = `<span class="text-[10px]">${spaceMap.end.icon}</span>`;
+                    } else if (obs) {
+                        tile.classList.add(obs.type === 'water' ? 'tile-water' : 'tile-obstacle');
+                        tile.innerHTML = `<span class="text-[10px]">${obs.icon}</span>`;
+                    } else if (allowClick) {
+                        tile.onclick = function() {
+                            if(!state1.isRunning) this.classList.toggle('tile-active');
+                        };
+                    }
+                    grid.appendChild(tile);
+                }
+            }
+
+            const player = document.createElement('div');
+            player.id = playerId;
+            player.className = 'player-unit';
+            player.innerHTML = `<span class="text-2xl filter drop-shadow-md">${spaceMap.player}</span>`;
+            grid.appendChild(player);
+        }
+
+        function updatePlayerVisual(containerId, playerId, r, c) {
+            const tile = document.getElementById(`${containerId}-tile-${r}-${c}`);
+            const player = document.getElementById(playerId);
+            if (player && tile) {
+                player.style.top = tile.offsetTop + 'px';
+                player.style.left = tile.offsetLeft + 'px';
+                player.style.width = tile.offsetWidth + 'px';
+                player.style.height = tile.offsetHeight + 'px';
+            }
+        }
+
+        function showStatus(id, msg, cls) {
+            const el = document.getElementById(id);
+            el.innerText = msg;
+            el.className = `mt-4 p-3 rounded-2xl text-[10px] font-black text-center uppercase tracking-wider ${cls}`;
+            el.classList.remove('hidden');
+        }
+
+        async function runTask1() {
+            if (state1.isRunning || state1.commands.length === 0) return;
+            state1.isRunning = true;
+            resetPlayer1();
+            showStatus('status-1', "🚀 Phi thuyền đang di chuyển...", "bg-indigo-600 text-white");
+
+            const cards = document.getElementById('cmd-list-1').querySelectorAll('.command-card');
+
+            for (let i = 0; i < state1.commands.length; i++) {
+                cards.forEach(c => { c.style.opacity = "0.4"; c.style.transform = "scale(0.9)"; });
+                cards[i].style.opacity = "1";
+                cards[i].style.transform = "scale(1.15)";
+                cards[i].scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+
+                await new Promise(r => setTimeout(r, 600));
+                const cmd = state1.commands[i];
+                if (cmd === 'up') state1.r--;
+                if (cmd === 'down') state1.r++;
+                if (cmd === 'left') state1.c--;
+                if (cmd === 'right') state1.c++;
+
+                if (state1.r < 0 || state1.r > 7 || state1.c < 0 || state1.c > 7) {
+                    showStatus('status-1', "💥 Tàu bay ra ngoài không gian!", "bg-red-600 text-white");
+                    state1.isRunning = false; return;
+                }
+
+                updatePlayerVisual('grid-1', 'player-1', state1.r, state1.c);
+                const hit = spaceMap.obstacles.find(o => o.r === state1.r && o.c === state1.c);
+                if (hit) {
+                    showStatus('status-1', `🛑 Va chạm với ${hit.label}!`, "bg-red-600 text-white");
+                    state1.isRunning = false; return;
+                }
+            }
+
+            if (state1.r === spaceMap.end.r && state1.c === spaceMap.end.c) {
+                showStatus('status-1', "🎉 CHÚC MỪNG! Đã tới đích thành công!", "bg-emerald-600 text-white");
+            } else {
+                showStatus('status-1', "📍 Sai hướng rồi! Tàu vẫn đang trôi dạt.", "bg-amber-600 text-white");
+            }
+            state1.isRunning = false;
+            cards.forEach(c => { c.style.transform = "scale(1)"; });
+        }
+
+        async function runTask2() {
+            if (state2.isRunning) return;
+            state2.isRunning = true;
+            resetPlayer2();
+            showStatus('status-2', "⚙️ Đang phân tích hệ thống...", "bg-amber-600 text-white");
+
+            const cards = document.getElementById('cmd-list-2').querySelectorAll('.command-card');
+
+            for (let i = 0; i < state2.commands.length; i++) {
+                cards.forEach(c => { c.style.opacity = "0.4"; c.style.transform = "scale(0.9)"; });
+                cards[i].style.opacity = "1";
+                cards[i].style.transform = "scale(1.15)";
+                cards[i].scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+
+                await new Promise(r => setTimeout(r, 500));
+                const cmd = state2.commands[i];
+                if (cmd === 'up') state2.r--;
+                if (cmd === 'down') state2.r++;
+                if (cmd === 'left') state2.c--;
+                if (cmd === 'right') state2.c++;
+
+                if (state2.r < 0 || state2.r > 7 || state2.c < 0 || state2.c > 7) {
+                    showStatus('status-2', "💥 Tàu bay ra ngoài bản đồ!", "bg-red-600 text-white");
+                    cards[i].classList.add('error-highlight');
+                    state2.isRunning = false; return;
+                }
+
+                updatePlayerVisual('grid-2', 'player-2', state2.r, state2.c);
+                const hit = spaceMap.obstacles.find(o => o.r === state2.r && o.c === state2.c);
+                if (hit) {
+                    showStatus('status-2', `🛑 Lỗi mạch! Đâm vào ${hit.label}!`, "bg-red-600 text-white");
+                    cards[i].classList.add('error-highlight');
+                    state2.isRunning = false; return;
+                }
+            }
+
+            if (state2.r === spaceMap.end.r && state2.c === spaceMap.end.c) {
+                showStatus('status-2', "🎉 TUYỆT VỜI! Em đã tìm và sửa lỗi chính xác!", "bg-emerald-600 text-white");
+            } else {
+                showStatus('status-2', "📍 Vẫn còn sai hướng! Hãy kiểm tra lại.", "bg-amber-600 text-white");
+            }
+            state2.isRunning = false;
+            cards.forEach(c => { c.style.transform = "scale(1)"; });
+        }
+
+        function downloadResult() {
+            const area = document.getElementById('capture-area');
+            
+            const originalStyle1 = document.getElementById('cmd-list-1').style.maxHeight;
+            const originalStyle2 = document.getElementById('cmd-list-2').style.maxHeight;
+            document.getElementById('cmd-list-1').style.maxHeight = 'none';
+            document.getElementById('cmd-list-2').style.maxHeight = 'none';
+
+            const safeName = userName.replace(/\s+/g, '_');
+            const safeClass = userClass.replace(/\s+/g, '_');
+            const fileName = `BaoCao_VuTru_${safeName}_${safeClass}.png`;
+
+            html2canvas(area, {
+                backgroundColor: "#020617",
+                scale: 1.5, 
+                useCORS: true
+            }).then(canvas => {
+                const link = document.createElement('a');
+                link.download = fileName;
+                link.href = canvas.toDataURL();
+                link.click();
+                
+                document.getElementById('cmd-list-1').style.maxHeight = originalStyle1;
+                document.getElementById('cmd-list-2').style.maxHeight = originalStyle2;
+            });
+        }
+
+        window.onresize = () => {
+            if(document.getElementById('main-app').classList.contains('hidden') === false) {
+                updatePlayerVisual('grid-1', 'player-1', state1.r, state1.c);
+                updatePlayerVisual('grid-2', 'player-2', state2.r, state2.c);
+            }
+        };
+    </script>
+</body>
+</html>
